@@ -296,3 +296,7 @@ final class IsUuid extends AbstractConstraint
 | `ConstraintInterface` | `validate(mixed $value, string $path = ''): ViolationListInterface` |
 | `ViolationListInterface` | Iterable, countable collection of violations |
 | `ViolationInterface` | A single violation |
+
+## License
+
+MIT, see [LICENSE](LICENSE).
