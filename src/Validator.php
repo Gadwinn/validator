@@ -8,7 +8,6 @@ use G\Validator\Constraint\ConstraintInterface;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionMethod;
-use ReflectionParameter;
 use ReflectionProperty;
 
 /**
@@ -72,8 +71,8 @@ class Validator implements ValidatorInterface
      * Performs Attribute-based validation on an object.
      *
      * Inspects:
-     *  - Class properties (including those defined directly on the class)
-     *  - Promoted constructor parameters (attributes live on the parameter, not the property)
+     *  - Class properties, including the private ones of the parent classes
+     *  - Promoted constructor parameters
      *  - Public parameterless methods (validates their return value)
      */
     private function validateObject(object $object): ViolationListInterface
@@ -81,50 +80,9 @@ class Validator implements ValidatorInterface
         $violations = new ViolationList();
         $reflection = new ReflectionClass($object);
 
-        /** @var array<string, true> $validatedPaths Properties already validated */
-        $validatedPaths = [];
-
-        // --- Properties ---
-        foreach ($reflection->getProperties() as $property) {
-            $constraints = $this->extractConstraintsFrom($property);
-
-            if ($constraints === []) {
-                continue;
-            }
-
-            $validatedPaths[$property->getName()] = true;
-            // A typed property that was never assigned cannot be read: it is validated as null.
-            $value = $property->isInitialized($object) ? $property->getValue($object) : null;
-
-            foreach ($constraints as $constraint) {
-                $violations->merge($constraint->validate($value, $property->getName()));
-            }
-        }
-
-        // --- Promoted constructor parameters ---
-        // In PHP, attributes on promoted constructor params live on the PARAMETER,
-        // not on the generated property. We handle them here to avoid missing them.
-        $constructor = $reflection->getConstructor();
-
-        if ($constructor !== null) {
-            foreach ($constructor->getParameters() as $parameter) {
-                if (!$parameter->isPromoted() || isset($validatedPaths[$parameter->getName()])) {
-                    continue;
-                }
-
-                $constraints = $this->extractConstraintsFrom($parameter);
-
-                if ($constraints === []) {
-                    continue;
-                }
-
-                $property = $reflection->getProperty($parameter->getName());
-                $value = $property->getValue($object);
-
-                foreach ($constraints as $constraint) {
-                    $violations->merge($constraint->validate($value, $parameter->getName()));
-                }
-            }
+        $violations->merge($this->validateProperties($object, $reflection));
+        for ($parent = $reflection->getParentClass(); $parent !== false; $parent = $parent->getParentClass()) {
+            $violations->merge($this->validateProperties($object, $parent, ReflectionProperty::IS_PRIVATE));
         }
 
         // --- Public parameterless methods ---
@@ -154,13 +112,44 @@ class Validator implements ValidatorInterface
     }
 
     /**
+     * Validates the properties visible from a class. PHP gives the attributes of a promoted
+     * constructor parameter to the property too.
+     *
+     * @param ReflectionClass<object> $reflection
+     */
+    private function validateProperties(
+        object $object,
+        ReflectionClass $reflection,
+        ?int $filter = null
+    ): ViolationListInterface {
+        $violations = new ViolationList();
+
+        foreach ($reflection->getProperties($filter) as $property) {
+            $constraints = $this->extractConstraintsFrom($property);
+
+            if ($constraints === []) {
+                continue;
+            }
+
+            // A typed property that was never assigned cannot be read: it is validated as null.
+            $value = $property->isInitialized($object) ? $property->getValue($object) : null;
+
+            foreach ($constraints as $constraint) {
+                $violations->merge($constraint->validate($value, $property->getName()));
+            }
+        }
+
+        return $violations;
+    }
+
+    /**
      * Extracts ConstraintInterface instances from the attributes of a reflectable target.
      *
-     * @param ReflectionProperty|ReflectionParameter|ReflectionMethod $target
+     * @param ReflectionProperty|ReflectionMethod $target
      * @return list<ConstraintInterface>
      */
     private function extractConstraintsFrom(
-        ReflectionProperty|ReflectionParameter|ReflectionMethod $target,
+        ReflectionProperty|ReflectionMethod $target,
     ): array {
         $constraints = [];
 

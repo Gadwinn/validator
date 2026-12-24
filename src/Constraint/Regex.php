@@ -10,8 +10,10 @@ use InvalidArgumentException;
 /**
  * Validates that a string matches a given regular expression pattern.
  *
- * @example new Regex('/^\d{4}$/')
- * @example new Regex('/^[a-z]+$/i')
+ * Beware: without the D modifier, $ also accepts a trailing line break.
+ *
+ * @example new Regex('/^\d{4}$/D')
+ * @example new Regex('/^[a-z]+$/Di')
  */
 #[Attribute(
     Attribute::TARGET_PROPERTY |
@@ -38,6 +40,15 @@ final class Regex extends AbstractConstraint
         }
 
         return preg_match($this->pattern, $value) === 1;
+    }
+
+    /**
+     * An array, or a string on which the regex engine gives up (invalid UTF-8 with /u, backtracking
+     * limit), has not been examined.
+     */
+    protected function isEvaluable(mixed $value): bool
+    {
+        return $value === null || (is_string($value) && preg_match($this->pattern, $value) !== false);
     }
 
     protected function getDefaultMessage(): string

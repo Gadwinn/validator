@@ -28,6 +28,15 @@ abstract class AbstractConstraint implements ConstraintInterface
     abstract protected function isValid(mixed $value): bool;
 
     /**
+     * Returns false when the constraint could not be checked on this value, which is not the same
+     * as "not satisfied": Not would otherwise accept a value that nothing has examined.
+     */
+    protected function isEvaluable(mixed $value): bool
+    {
+        return true;
+    }
+
+    /**
      * Returns the default violation message when no custom message is provided.
      */
     abstract protected function getDefaultMessage(): string;
@@ -48,6 +57,7 @@ abstract class AbstractConstraint implements ConstraintInterface
                 path: $path,
                 code: $this->getConstraintCode(),
                 invalidValue: $value,
+                evaluable: $this->isEvaluable($value),
             ));
         }
 

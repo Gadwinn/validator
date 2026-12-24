@@ -40,6 +40,9 @@ final class PasswordStrength extends AbstractConstraint
 {
     public const string CODE = 'PASSWORD_STRENGTH';
 
+    /** Characters analysed at most: a huge value sent by a client must not cost memory */
+    private const int MAX_ANALYSED = 4096;
+
     public const float THRESHOLD_VERY_WEAK   =  0.0;
     public const float THRESHOLD_WEAK        = 20.0;
     public const float THRESHOLD_FAIR        = 35.0;
@@ -68,10 +71,9 @@ final class PasswordStrength extends AbstractConstraint
         return $this->computeEntropy($value) >= $this->minEntropy;
     }
 
-    private function computeEntropy(string $password): float
+    private function computeEntropy(#[\SensitiveParameter] string $password): float
     {
-        $chars = preg_split('//u', $password, -1, PREG_SPLIT_NO_EMPTY);
-
+        $chars = preg_split('//u', mb_substr($password, 0, self::MAX_ANALYSED), -1, PREG_SPLIT_NO_EMPTY);
         if ($chars === false || $chars === []) {
             return 0.0;
         }

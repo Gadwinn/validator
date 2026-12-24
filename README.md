@@ -47,7 +47,7 @@ $violations = $validator->validate($value, [new MinLength(5)]);
 When `validate()` is called on an object with no active constraints, the validator
 automatically reads PHP Attributes from:
 
-- **Class properties** (public, protected, private)
+- **Class properties** (public, protected, private, including the private ones of parent classes)
 - **Promoted constructor parameters** (attributes on the parameter, not the property)
 - **Public parameterless methods** (return value is validated)
 
@@ -75,7 +75,7 @@ class CreateUserRequest
 
 $request = new CreateUserRequest(email: 'bad', password: 'weak');
 $violations = (new Validator())->validate($request);
-// → 2 violations: 'email' (IsEmail), 'password' (PasswordStrength)
+// → 3 violations: 'email' (IsEmail), 'password' (MinLength and PasswordStrength)
 ```
 
 ## Available constraints
@@ -98,6 +98,8 @@ Checks the PHP type of the value. Strict - no coercion is performed.
 | `'email'` | valid email address |
 | any class or interface name | `$value instanceof MyClass` |
 
+Any other name throws an `InvalidArgumentException` when the constraint is created.
+
 ```php
 new Type('int')
 new Type('email')
@@ -106,7 +108,7 @@ new Type(\DateTimeImmutable::class)
 
 ### `IsBlank(?string $message = null)`
 
-Passes when the value is `null`, an empty string, or a whitespace-only string.
+Passes when the value is `null`, an empty string, or a string made only of characters that show nothing: spaces (Unicode ones included), control characters, zero-width characters.
 
 ```php
 new IsBlank()                           // null or ''
@@ -187,8 +189,8 @@ Checks that the value matches the given PCRE regular expression.
 Throws `InvalidArgumentException` if the pattern is syntactically invalid.
 
 ```php
-new Regex('/^\d{4}$/')                  // exactly 4 digits
-new Regex('/^[a-z]+$/i')               // letters only (case-insensitive)
+new Regex('/^\d{4}$/D')                 // exactly 4 digits
+new Regex('/^[a-z]+$/Di')              // letters only (case-insensitive)
 ```
 
 ## Logical constraints
@@ -209,7 +211,7 @@ new All([new MinLength(8), new Regex('/[A-Z]/')])
 At least one constraint must pass. Returns a single violation if none pass.
 
 ```php
-new AnyOf([new IsEmail(), new Regex('/^@\w+$/')])
+new AnyOf([new IsEmail(), new Regex('/^@\w+$/D')])
 ```
 
 ### `OneOf(array $constraints, ?string $message = null)` - XOR
@@ -222,7 +224,7 @@ new OneOf([new Type('int'), new Type('float')])
 
 ### `Not(ConstraintInterface $constraint, ?string $message = null)` - NOT
 
-The wrapped constraint must fail.
+The wrapped constraint must fail. A value that `Regex` or `IsEmail` could not examine (an array, or invalid UTF-8 for a regex with the `u` modifier) is refused too: "not examined" is not "harmless". A constraint of your own says so by overriding `isEvaluable()` of `AbstractConstraint`.
 
 ```php
 new Not(new IsBlank())                  // must not be blank
@@ -240,6 +242,8 @@ Each `ViolationInterface` exposes:
 | `getPath(): string` | Property / method name (empty for scalar validation) |
 | `getCode(): string` | Short uppercase code, e.g. `IS_EMAIL` |
 | `getInvalidValue(): mixed` | The value that was rejected |
+
+`json_encode()` gives the message, constraint, path and code, never the value: it may be a password.
 
 ```php
 foreach ($violations as $violation) {
@@ -264,7 +268,7 @@ final class IsUuid extends AbstractConstraint
 {
     public const string CODE = 'IS_UUID';
 
-    private const string PATTERN = '/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i';
+    private const string PATTERN = '/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/Di';
 
     public function __construct(?string $message = null)
     {
