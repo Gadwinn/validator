@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace G\Validator;
 
+use JsonSerializable;
+
 /**
  * Represents a single validation violation.
  *
+ * The invalid value may be a password: it is left out of JSON and of dumps, and only given by
+ * getInvalidValue().
+ *
  * @see ViolationList
  */
-final readonly class Violation implements ViolationInterface
+final readonly class Violation implements ViolationInterface, JsonSerializable
 {
     public function __construct(
         /** The human-readable error message. */
@@ -22,6 +27,8 @@ final readonly class Violation implements ViolationInterface
         public string $code = '',
         /** The invalid value that triggered the violation. */
         public mixed $invalidValue = null,
+        /** False when the constraint could not be checked, rather than checked and not satisfied. */
+        public bool $evaluable = true,
     ) { //
     }
 
@@ -48,5 +55,26 @@ final readonly class Violation implements ViolationInterface
     public function getInvalidValue(): mixed
     {
         return $this->invalidValue;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function jsonSerialize(): array
+    {
+        return [
+            'message' => $this->message,
+            'constraint' => $this->constraint,
+            'path' => $this->path,
+            'code' => $this->code,
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function __debugInfo(): array
+    {
+        return [...$this->jsonSerialize(), 'invalidValue' => '(' . get_debug_type($this->invalidValue) . ')'];
     }
 }

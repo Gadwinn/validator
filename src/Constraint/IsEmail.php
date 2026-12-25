@@ -36,6 +36,14 @@ final class IsEmail extends AbstractConstraint
         return filter_var($value, FILTER_VALIDATE_EMAIL) !== false;
     }
 
+    /**
+     * An array may hold email addresses.
+     */
+    protected function isEvaluable(mixed $value): bool
+    {
+        return $value === null || is_scalar($value);
+    }
+
     protected function getDefaultMessage(): string
     {
         return self::DEFAULT_MESSAGE;

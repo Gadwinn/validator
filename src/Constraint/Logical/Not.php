@@ -14,7 +14,8 @@ use G\Validator\ViolationList;
  * Logical NOT: the wrapped constraint must fail.
  *
  * Adds a violation when the inner constraint passes.
- * Returns no violation when the inner constraint fails.
+ * Returns no violation when the inner constraint fails, except when it could not be checked (e.g. a
+ * regex on invalid UTF-8): the value is then refused.
  *
  * @example new Not(new IsBlank())     // value must not be blank
  * @example new Not(new IsEmail())     // value must not look like an email
@@ -39,14 +40,17 @@ final class Not implements ConstraintInterface
     public function validate(mixed $value, string $path = ''): ViolationListInterface
     {
         $violations = new ViolationList();
+        $inner = $this->constraint->validate($value, $path);
+        $evaluable = !NotEvaluable::is($inner);
 
-        if (!$this->constraint->validate($value, $path)->hasViolations()) {
+        if (!$inner->hasViolations() || !$evaluable) {
             $violations->add(new Violation(
                 message: $this->message ?? self::DEFAULT_MESSAGE,
                 constraint: self::class,
                 path: $path,
                 code: self::CODE,
                 invalidValue: $value,
+                evaluable: $evaluable,
             ));
         }
 

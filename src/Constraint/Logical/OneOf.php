@@ -41,20 +41,27 @@ final class OneOf implements ConstraintInterface
     {
         $violations = new ViolationList();
         $passCount = 0;
+        $evaluable = true;
 
         foreach ($this->constraints as $constraint) {
-            if (!$constraint->validate($value, $path)->hasViolations()) {
+            $inner = $constraint->validate($value, $path);
+            if (!$inner->hasViolations()) {
                 $passCount++;
             }
+
+            $evaluable = $evaluable && !NotEvaluable::is($inner);
         }
 
-        if ($passCount !== 1) {
+        // A regex says nothing of a string it could not read, which may satisfy it too. Any other
+        // value simply does not match.
+        if ($passCount !== 1 || (!$evaluable && is_string($value))) {
             $violations->add(new Violation(
                 message: $this->message ?? self::DEFAULT_MESSAGE,
                 constraint: self::class,
                 path: $path,
                 code: self::CODE,
                 invalidValue: $value,
+                evaluable: $evaluable || $passCount > 1,
             ));
         }
 
