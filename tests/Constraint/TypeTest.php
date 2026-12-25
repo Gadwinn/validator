@@ -115,6 +115,12 @@ final class TypeTest extends TestCase
     {
         self::assertFalse((new Type(\Countable::class))->validate(new \ArrayObject())->hasViolations());
         self::assertTrue((new Type(\Countable::class))->validate(new stdClass())->hasViolations());
-        self::assertTrue((new Type('Unknown\ClassName'))->validate(new stdClass())->hasViolations());
+    }
+
+    public function testUnknownTypeIsRefused(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new Type('Unknown\ClassName');
     }
 }

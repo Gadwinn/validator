@@ -7,7 +7,8 @@ namespace G\Validator\Constraint;
 use Attribute;
 
 /**
- * Validates that a value is blank: null, an empty string, or a whitespace-only string.
+ * Validates that a value is blank: null, an empty string, or a string of whitespace and invisible
+ * characters only (no-break space, zero-width space...).
  *
  * Combine with Not to require a non-blank value: new Not(new IsBlank()).
  */
@@ -20,6 +21,8 @@ use Attribute;
 final class IsBlank extends AbstractConstraint
 {
     public const string CODE = 'IS_BLANK';
+    /** Spaces, control and formatting characters, Braille blank and Hangul filler */
+    private const string REGEX_INVISIBLE = '/^[\s\p{Z}\p{Cc}\p{Cf}\x{2800}\x{3164}]*$/Du';
     private const string DEFAULT_MESSAGE = 'The value must be blank (null or empty string).';
 
     public function __construct(?string $message = null)
@@ -37,7 +40,7 @@ final class IsBlank extends AbstractConstraint
             return false;
         }
 
-        return trim($value) === '';
+        return trim($value) === '' || preg_match(self::REGEX_INVISIBLE, $value) === 1;
     }
 
     protected function getDefaultMessage(): string

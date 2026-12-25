@@ -41,11 +41,15 @@ final class AnyOf implements ConstraintInterface
     public function validate(mixed $value, string $path = ''): ViolationListInterface
     {
         $violations = new ViolationList();
+        $evaluable = true;
 
         foreach ($this->constraints as $constraint) {
-            if (!$constraint->validate($value, $path)->hasViolations()) {
+            $inner = $constraint->validate($value, $path);
+            if (!$inner->hasViolations()) {
                 return $violations; // At least one passes → valid
             }
+
+            $evaluable = $evaluable && !NotEvaluable::is($inner);
         }
 
         $violations->add(new Violation(
@@ -54,8 +58,8 @@ final class AnyOf implements ConstraintInterface
             path: $path,
             code: self::CODE,
             invalidValue: $value,
+            evaluable: $evaluable,
         ));
-
         return $violations;
     }
 }
